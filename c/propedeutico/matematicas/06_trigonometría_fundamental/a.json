@@ -1,0 +1,12 @@
+[
+ {
+  "archivo": "anim_circulo_unitario.mp4",
+  "titulo": "Seno y coseno",
+  "pie": "En un círculo de radio 1, el seno es la altura del punto y el coseno su distancia horizontal."
+ },
+ {
+  "archivo": "anim_pitagoras.mp4",
+  "titulo": "Teorema de Pitágoras",
+  "pie": "El área del cuadrado sobre la hipotenusa es igual a la suma de las áreas de los cuadrados sobre los catetos."
+ }
+]

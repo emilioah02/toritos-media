@@ -3,5 +3,10 @@
   "archivo": "anim_particulas.mp4",
   "titulo": "Modelo cinético",
   "pie": "A mayor temperatura, mayor rapidez promedio de las partículas y más choques contra las paredes."
+ },
+ {
+  "archivo": "anim_boyle.mp4",
+  "titulo": "Ley de Boyle",
+  "pie": "A temperatura constante, si el volumen baja a la mitad, la presión sube al doble: P × V no cambia."
  }
 ]
