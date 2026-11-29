@@ -1,0 +1,12 @@
+[
+ {
+  "archivo": "anim_mru_mrua.mp4",
+  "titulo": "MRU contra MRUA",
+  "pie": "Con velocidad constante la gráfica es una recta; con aceleración, una parábola cada vez más empinada."
+ },
+ {
+  "archivo": "anim_tiro_parabolico.mp4",
+  "titulo": "Tiro parabólico",
+  "pie": "La velocidad horizontal nunca cambia; la vertical se anula en el punto más alto y luego crece hacia abajo."
+ }
+]
