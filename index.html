@@ -1,0 +1,177 @@
+<!doctype html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Galería de clases Toritos</title>
+<meta name="robots" content="noindex">
+<style>
+  :root {
+    --fondo: #0b1b2b; --panel: #12283d; --borde: #1f3a55; --texto: #f4f7fb; --tenue: #8fa3b8;
+    --acento: #4fc3f7; --amarillo: #ffd54f;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--fondo); color: var(--texto); font: 15px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { position: sticky; top: 0; z-index: 5; background: rgba(11,27,43,.95); backdrop-filter: blur(8px); border-bottom: 1px solid var(--borde); padding: 12px 16px; }
+  h1 { margin: 0 0 4px; font-size: 20px; }
+  .resumen { color: var(--tenue); font-size: 13px; }
+  .filtros { display: flex; flex-wrap: wrap; gap: 8px; margin-top: 10px; }
+  select, input[type=search] { background: var(--panel); color: var(--texto); border: 1px solid var(--borde); border-radius: 10px; padding: 8px 10px; font: inherit; }
+  input[type=search] { flex: 1; min-width: 160px; }
+  label.chk { display: flex; align-items: center; gap: 6px; color: var(--tenue); font-size: 13px; }
+  main { padding: 16px; max-width: 1400px; margin: 0 auto; }
+  h2 { font-size: 17px; margin: 28px 0 10px; color: var(--acento); }
+  .clase { background: var(--panel); border: 1px solid var(--borde); border-radius: 16px; padding: 14px; margin-bottom: 16px; }
+  .cab { display: flex; justify-content: space-between; gap: 10px; flex-wrap: wrap; align-items: baseline; }
+  .titulo { font-weight: 700; font-size: 16px; }
+  .id { color: var(--tenue); font-size: 12px; font-family: ui-monospace, Consolas, monospace; }
+  .gancho { margin: 4px 0 10px; color: var(--amarillo); }
+  .fila { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+  figure { margin: 0; }
+  .marco { position: relative; border-radius: 12px; overflow: hidden; background: #0a1622; aspect-ratio: 4/3; cursor: zoom-in; }
+  figure.ancha .marco { aspect-ratio: 16/9; }
+  .marco img, .marco video { width: 100%; height: 100%; object-fit: cover; display: block; }
+  .etq { position: absolute; left: 8px; top: 8px; background: rgba(0,0,0,.6); border-radius: 8px; padding: 2px 8px; font-size: 12px; }
+  figcaption { font-size: 13px; color: var(--tenue); margin-top: 6px; }
+  .pend { display: flex; align-items: center; justify-content: center; color: var(--tenue); font-size: 13px; border: 1px dashed var(--borde); cursor: default; }
+  #visor { position: fixed; inset: 0; background: rgba(0,0,0,.92); display: none; z-index: 10; flex-direction: column; align-items: center; justify-content: center; padding: 16px; cursor: zoom-out; }
+  #visor.abierto { display: flex; }
+  #visor img, #visor video { max-width: 100%; max-height: 80vh; border-radius: 10px; }
+  #visor p { max-width: 900px; text-align: center; }
+  .vacio { color: var(--tenue); padding: 40px 0; text-align: center; }
+</style>
+</head>
+<body>
+<header>
+  <h1>Galería de clases Toritos</h1>
+  <div class="resumen" id="resumen">Cargando…</div>
+  <div class="filtros">
+    <select id="nivel">
+      <option value="">Prepa y Prope</option>
+      <option value="preparatoria">Preparatoria</option>
+      <option value="propedeutico">Propedéutico</option>
+    </select>
+    <select id="materia"><option value="">Todas las materias</option></select>
+    <input id="buscar" type="search" placeholder="Buscar tema o gancho…">
+    <label class="chk"><input type="checkbox" id="soloVideo"> Solo con video</label>
+  </div>
+</header>
+<main id="lista"></main>
+<div id="visor" role="dialog" aria-modal="true"></div>
+<script>
+const NOMBRES = {
+  habilidades_numericas: "Habilidades Numéricas", habilidades_verbales: "Habilidades Verbales",
+  matematicas: "Matemáticas", lengua_literatura: "Lengua y Literatura", fisica: "Física", quimica: "Química",
+  biologia: "Biología", geografia: "Geografía", historia_mexico: "Historia de México", historia_mundial: "Historia Mundial",
+};
+let datos = null;
+const $ = (s) => document.querySelector(s);
+
+/** Crea un elemento con atributos y texto (sin interpretar HTML). */
+function el(tag, attrs, ...hijos) {
+  const n = document.createElement(tag);
+  for (const [k, v] of Object.entries(attrs || {})) {
+    if (k === "texto") n.textContent = v;
+    else if (v !== undefined && v !== null && v !== false) n.setAttribute(k, v === true ? "" : v);
+  }
+  for (const h of hijos) if (h) n.append(h);
+  return n;
+}
+
+async function cargar() {
+  try {
+    const r = await fetch("manifest.json?t=" + Date.now(), { cache: "no-store" });
+    datos = await r.json();
+  } catch (e) {
+    $("#resumen").textContent = "No se pudo leer el índice de medios.";
+    return;
+  }
+  const sel = $("#materia"), actual = sel.value;
+  const materias = [...new Set(Object.keys(datos.clases).map((id) => id.split("/")[1]))].sort();
+  sel.replaceChildren(el("option", { value: "", texto: "Todas las materias" }),
+    ...materias.map((m) => el("option", { value: m, texto: NOMBRES[m] || m })));
+  sel.value = actual;
+  pintar();
+}
+
+function figura(url, pie, etiqueta, ancha) {
+  const fig = el("figure", { class: ancha ? "ancha" : null });
+  if (!url) {
+    fig.append(el("div", { class: "marco pend", texto: etiqueta + ": en cola" }));
+    return fig;
+  }
+  const esVideo = /\.mp4/.test(url);
+  const medio = esVideo
+    ? el("video", { src: url, muted: true, loop: true, playsinline: true, preload: "metadata" })
+    : el("img", { src: url, loading: "lazy", alt: pie || etiqueta });
+  if (esVideo) {
+    medio.muted = true;
+    medio.addEventListener("mouseenter", () => medio.play());
+    medio.addEventListener("mouseleave", () => medio.pause());
+  }
+  const marco = el("div", { class: "marco" }, medio, el("span", { class: "etq", texto: etiqueta }));
+  marco.addEventListener("click", () => abrir(url, pie));
+  fig.append(marco);
+  if (pie) fig.append(el("figcaption", { texto: pie }));
+  return fig;
+}
+
+function abrir(url, pie) {
+  const visor = $("#visor");
+  const medio = /\.mp4/.test(url)
+    ? el("video", { src: url, autoplay: true, loop: true, playsinline: true, controls: true })
+    : el("img", { src: url, alt: pie || "" });
+  if (medio.tagName === "VIDEO") medio.muted = true;
+  visor.replaceChildren(medio, el("p", { texto: pie || "" }));
+  visor.classList.add("abierto");
+}
+$("#visor").addEventListener("click", () => {
+  $("#visor").classList.remove("abierto");
+  $("#visor").replaceChildren();
+});
+
+function pintar() {
+  if (!datos) return;
+  const nivel = $("#nivel").value, materia = $("#materia").value;
+  const q = $("#buscar").value.trim().toLowerCase(), soloVideo = $("#soloVideo").checked;
+  const base = datos.base || "";
+  const abs = (u) => (u ? (u.startsWith("http") ? u : base + u) : null);
+  const ids = Object.keys(datos.clases).sort();
+  let nImg = 0, nVid = 0, grupo = "";
+  const salida = [];
+  for (const id of ids) {
+    const c = datos.clases[id];
+    const [niv, mat] = id.split("/");
+    nImg += 1 + (c.e || []).length;
+    nVid += c.v ? 1 : 0;
+    if (nivel && niv !== nivel) continue;
+    if (materia && mat !== materia) continue;
+    if (soloVideo && !c.v) continue;
+    if (q && !(id + " " + (c.t || "") + " " + (c.g || "")).toLowerCase().includes(q)) continue;
+    const g = (niv === "preparatoria" ? "Preparatoria" : "Propedéutico") + " · " + (NOMBRES[mat] || mat);
+    if (g !== grupo) { salida.push(el("h2", { texto: g })); grupo = g; }
+    const fila = el("div", { class: "fila" },
+      figura(abs(c.p && c.p.u), c.p && c.p.pie, "Portada", true),
+      figura(abs(c.v), "", "Portada animada", true));
+    for (let i = 0; i < 3; i++) {
+      const e = (c.e || [])[i];
+      fila.append(figura(e && abs(e.u), e && e.pie, "Escena " + (i + 1)));
+    }
+    for (const a of c.a || []) fila.append(figura(abs(a.u), a.pie, "Animación: " + a.titulo, true));
+    salida.push(el("article", { class: "clase" },
+      el("div", { class: "cab" }, el("span", { class: "titulo", texto: c.t || id }), el("span", { class: "id", texto: id })),
+      c.g ? el("div", { class: "gancho", texto: c.g }) : null,
+      fila));
+  }
+  $("#lista").replaceChildren(...(salida.length ? salida : [el("div", { class: "vacio", texto: "Nada coincide con el filtro." })]));
+  const fecha = datos.actualizado ? new Date(datos.actualizado).toLocaleString("es-MX") : "";
+  $("#resumen").textContent = `${ids.length} clases con medios · ${nImg} imágenes · ${nVid} videos · actualizado ${fecha} · se recarga cada 2 min`;
+}
+
+for (const s of ["#nivel", "#materia", "#soloVideo"]) $(s).addEventListener("change", pintar);
+$("#buscar").addEventListener("input", pintar);
+cargar();
+setInterval(cargar, 120000);
+</script>
+</body>
+</html>
