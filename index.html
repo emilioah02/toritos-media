@@ -38,6 +38,8 @@
   #visor.abierto { display: flex; }
   #visor img, #visor video { max-width: 100%; max-height: 80vh; border-radius: 10px; }
   #visor p { max-width: 900px; text-align: center; }
+  button.real { margin-top: 6px; background: transparent; color: var(--acento); border: 1px solid var(--borde); border-radius: 8px; padding: 4px 10px; font: inherit; font-size: 12px; cursor: pointer; }
+  .cred { font-size: 11px; color: var(--tenue); opacity: .8; margin-top: 4px; }
   .vacio { color: var(--tenue); padding: 40px 0; text-align: center; }
 </style>
 </head>
@@ -53,7 +55,7 @@
     </select>
     <select id="materia"><option value="">Todas las materias</option></select>
     <input id="buscar" type="search" placeholder="Buscar tema o gancho…">
-    <label class="chk"><input type="checkbox" id="soloVideo"> Solo con video</label>
+    <label class="chk"><input type="checkbox" id="soloVideo"> Solo recreaciones de imágenes reales</label>
   </div>
 </header>
 <main id="lista"></main>
@@ -94,7 +96,7 @@ async function cargar() {
   pintar();
 }
 
-function figura(url, pie, etiqueta, ancha) {
+function figura(url, pie, etiqueta, ancha, real, cred) {
   const fig = el("figure", { class: ancha ? "ancha" : null });
   if (!url) {
     fig.append(el("div", { class: "marco pend", texto: etiqueta + ": en cola" }));
@@ -113,6 +115,13 @@ function figura(url, pie, etiqueta, ancha) {
   marco.addEventListener("click", () => abrir(url, pie));
   fig.append(marco);
   if (pie) fig.append(el("figcaption", { texto: pie }));
+  if (real) {
+    // Recreación de una imagen histórica real: se puede ver la original y su crédito.
+    const ver = el("button", { class: "real", type: "button", texto: "Ver la imagen real" });
+    ver.addEventListener("click", () => abrir(real, (pie || "") + (cred ? "  —  " + cred : "")));
+    fig.append(ver);
+    if (cred) fig.append(el("div", { class: "cred", texto: cred }));
+  }
   return fig;
 }
 
@@ -143,19 +152,19 @@ function pintar() {
     const c = datos.clases[id];
     const [niv, mat] = id.split("/");
     nImg += 1 + (c.e || []).length;
-    nVid += c.v ? 1 : 0;
+    nVid += ((c.p && c.p.real) ? 1 : 0) + (c.e || []).filter((e) => e.real).length;
     if (nivel && niv !== nivel) continue;
     if (materia && mat !== materia) continue;
-    if (soloVideo && !c.v) continue;
+    if (soloVideo && !((c.p && c.p.real) || (c.e || []).some((e) => e.real))) continue;
     if (q && !(id + " " + (c.t || "") + " " + (c.g || "")).toLowerCase().includes(q)) continue;
     const g = (niv === "preparatoria" ? "Preparatoria" : "Propedéutico") + " · " + (NOMBRES[mat] || mat);
     if (g !== grupo) { salida.push(el("h2", { texto: g })); grupo = g; }
+    const p = c.p || {};
     const fila = el("div", { class: "fila" },
-      figura(abs(c.p && c.p.u), c.p && c.p.pie, "Portada", true),
-      figura(abs(c.v), "", "Portada animada", true));
+      figura(abs(p.u), p.pie, p.real ? "Portada · recreación" : "Portada", true, abs(p.real), p.cred));
     for (let i = 0; i < 3; i++) {
-      const e = (c.e || [])[i];
-      fila.append(figura(e && abs(e.u), e && e.pie, "Escena " + (i + 1)));
+      const e = (c.e || [])[i] || {};
+      fila.append(figura(abs(e.u), e.pie, "Escena " + (i + 1) + (e.real ? " · recreación" : ""), false, abs(e.real), e.cred));
     }
     for (const a of c.a || []) fila.append(figura(abs(a.u), a.pie, "Animación: " + a.titulo, true));
     salida.push(el("article", { class: "clase" },
@@ -165,7 +174,7 @@ function pintar() {
   }
   $("#lista").replaceChildren(...(salida.length ? salida : [el("div", { class: "vacio", texto: "Nada coincide con el filtro." })]));
   const fecha = datos.actualizado ? new Date(datos.actualizado).toLocaleString("es-MX") : "";
-  $("#resumen").textContent = `${ids.length} clases con medios · ${nImg} imágenes · ${nVid} videos · actualizado ${fecha} · se recarga cada 2 min`;
+  $("#resumen").textContent = `${ids.length} clases con medios · ${nImg} imágenes · ${nVid} recreadas de imágenes reales · actualizado ${fecha} · se recarga cada 2 min`;
 }
 
 for (const s of ["#nivel", "#materia", "#soloVideo"]) $(s).addEventListener("change", pintar);
